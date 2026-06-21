@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Karang Taruna Gutama</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#f1f5f9;
+}
+
+/* HEADER */
+header{
+    background:#0f172a;
+    color:white;
+    padding:14px;
+    text-align:center;
+    font-weight:bold;
+}
+
+/* PAGE */
+.page{display:none;padding:15px;}
+.active{display:block;}
+
+/* CARD */
+.card{
+    background:white;
+    padding:12px;
+    border-radius:12px;
+    margin:10px 0;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+}
+
+/* INPUT */
+input,select,button{
+    width:100%;
+    padding:12px;
+    margin:5px 0;
+    border-radius:10px;
+    border:1px solid #ddd;
+    font-size:14px;
+}
+
+button{
+    background:#2563eb;
+    color:white;
+    border:none;
+}
+
+/* GRID */
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+}
+
+/* IMAGE */
+img{
+    width:100%;
+    border-radius:10px;
+}
+
+/* BOTTOM NAV */
+nav{
+    position:fixed;
+    bottom:0;
+    left:0;
+    right:0;
+    background:white;
+    display:flex;
+    box-shadow:0 -2px 10px rgba(0,0,0,0.1);
+}
+
+nav button{
+    flex:1;
+    background:none;
+    color:#333;
+    border:none;
+    padding:10px;
+    font-size:12px;
+}
+
+/* CHART */
+canvas{
+    background:white;
+    border-radius:10px;
+    padding:10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>Karang Taruna Gutama</header>
+
+<!-- HOME -->
+<div class="page active" id="home">
+<div class="card">
+<h3>Selamat Datang</h3>
+Karang Taruna Gutama adalah wadah pemuda untuk membangun desa.
+</div>
+</div>
+
+<!-- KAS -->
+<div class="page" id="kas">
+
+<div class="card">
+<h3>Laporan Kas</h3>
+
+<input id="desc" placeholder="Keterangan">
+<input id="amount" type="number" placeholder="Nominal">
+
+<select id="type">
+<option value="masuk">Kas Masuk</option>
+<option value="keluar">Kas Keluar</option>
+</select>
+
+<button onclick="addKas()">Tambah Kas</button>
+
+<input type="file" id="excel">
+<button onclick="uploadExcel()">Upload Excel</button>
+</div>
+
+<canvas id="chart"></canvas>
+
+<div id="kasList"></div>
+</div>
+
+<!-- GALERI -->
+<div class="page" id="galeri">
+<div class="card">
+<h3>Galeri Kegiatan</h3>
+
+<input type="file" id="img">
+<button onclick="uploadImg()">Upload Foto</button>
+</div>
+
+<div class="grid" id="gallery"></div>
+</div>
+
+<!-- PROFIL -->
+<div class="page" id="profil">
+<div class="card">
+<h3>Struktur Organisasi</h3>
+- Ketua<br>
+- Wakil Ketua<br>
+- Sekretaris<br>
+- Bendahara
+</div>
+
+<div class="card">
+<h3>Kontak</h3>
+Email: karangtaruna@gmail.com<br>
+Instagram: @kt_gutama
+</div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('kas')">Kas</button>
+<button onclick="show('galeri')">Galeri</button>
+<button onclick="show('profil')">Profil</button>
+</nav>
+
+<script>
+
+/* ======================
+   JSONBIN CONFIG
+====================== */
+const BIN_ID = "6a382f99da38895dfee7d31f";
+const API_KEY = "$2a$10$NFj3v77rah6t1nR3jFx4POrA/PGD9V/hnPvA3DeEjYRpbGdTmpqVG";
+
+/* DATA */
+let data = { kas: [], gallery: [] };
+
+/* ======================
+   LOAD DATA
+====================== */
+async function loadData(){
+try{
+let res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`,{
+headers:{
+"X-Master-Key":API_KEY
+}
+});
+
+let json = await res.json();
+
+if(json.record){
+data = json.record;
+}
+
+render();
+
+}catch(e){
+console.log("Load error",e);
+render();
+}
+}
+
+/* ======================
+   SAVE DATA
+====================== */
+async function saveData(){
+try{
+await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`,{
+method:"PUT",
+headers:{
+"Content-Type":"application/json",
+"X-Master-Key":API_KEY
+},
+body:JSON.stringify(data)
+});
+}catch(e){
+console.log("Save error",e);
+}
+}
+
+/* ======================
+   NAVIGATION
+====================== */
+function show(page){
+document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+document.getElementById(page).classList.add('active');
+}
+
+/* ======================
+   TAMBAH KAS
+====================== */
+function addKas(){
+
+let desc = document.getElementById("desc").value;
+let amount = parseInt(document.getElementById("amount").value);
+let type = document.getElementById("type").value;
+
+if(!desc || !amount){
+alert("Lengkapi data!");
+return;
+}
+
+data.kas.push({
+id:Date.now(),
+desc,
+amount,
+type,
+date:new Date().toLocaleDateString("id-ID")
+});
+
+saveData();
+render();
+
+document.getElementById("desc").value="";
+document.getElementById("amount").value="";
+}
+
+/* ======================
+   RENDER
+====================== */
+function render(){
+
+/* KAS */
+let list = document.getElementById("kasList");
+list.innerHTML="";
+
+let masuk=0, keluar=0;
+
+data.kas.forEach(k=>{
+
+if(k.type==="masuk") masuk+=k.amount;
+else keluar+=k.amount;
+
+list.innerHTML+=`
+<div class="card">
+<b>${k.date}</b><br>
+${k.desc}<br>
+<b style="color:${k.type==='masuk'?'green':'red'}">
+${k.type.toUpperCase()} : Rp ${k.amount}
+</b>
+</div>`;
+});
+
+let saldo = masuk-keluar;
+
+list.innerHTML+=`
+<div class="card">
+<b>Total Masuk:</b> Rp ${masuk}<br>
+<b>Total Keluar:</b> Rp ${keluar}<br>
+<b>Saldo:</b> Rp ${saldo}
+</div>`;
+
+/* CHART */
+new Chart(document.getElementById("chart"),{
+type:"bar",
+data:{
+labels:["Masuk","Keluar"],
+datasets:[{data:[masuk,keluar]}]
+}
+});
+
+/* GALERI */
+let g=document.getElementById("gallery");
+g.innerHTML="";
+
+data.gallery.forEach(img=>{
+g.innerHTML+=`<img src="${img}">`;
+});
+}
+
+/* ======================
+   UPLOAD FOTO
+====================== */
+function uploadImg(){
+
+let file=document.getElementById("img").files[0];
+
+let reader=new FileReader();
+
+reader.onload=()=>{
+data.gallery.push(reader.result);
+saveData();
+render();
+};
+
+reader.readAsDataURL(file);
+}
+
+/* ======================
+   UPLOAD EXCEL
+====================== */
+function uploadExcel(){
+
+let file=document.getElementById("excel").files[0];
+
+let reader=new FileReader();
+
+reader.onload=(e)=>{
+
+let wb=XLSX.read(e.target.result,{type:"binary"});
+let ws=wb.Sheets[wb.SheetNames[0]];
+let json=XLSX.utils.sheet_to_json(ws);
+
+json.forEach(x=>{
+data.kas.push({
+id:Date.now(),
+desc:x.desc||x.keterangan||"Excel Data",
+amount:x.amount||x.nominal||0,
+type:x.type||"masuk",
+date:new Date().toLocaleDateString("id-ID")
+});
+});
+
+saveData();
+render();
+};
+
+reader.readAsBinaryString(file);
+}
+
+/* INIT */
+loadData();
+
+</script>
+
+</body>
+</html>
